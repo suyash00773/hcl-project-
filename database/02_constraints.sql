@@ -1,0 +1,89 @@
+-- ============================================================================
+-- 02_constraints.sql
+-- Oracle Database Primary Keys, Foreign Keys, Check Constraints, and Indexes
+-- ============================================================================
+
+-- Primary Keys
+ALTER TABLE DIM_TIME
+    ADD CONSTRAINT PK_DIM_TIME PRIMARY KEY (time_id);
+
+ALTER TABLE DIM_RISK_PROFILE
+    ADD CONSTRAINT PK_DIM_RISK_PROFILE PRIMARY KEY (risk_profile_id);
+
+ALTER TABLE DIM_INGESTION_BATCH
+    ADD CONSTRAINT PK_DIM_INGESTION_BATCH PRIMARY KEY (batch_id);
+
+ALTER TABLE FACT_TRANSACTIONS
+    ADD CONSTRAINT PK_FACT_TRANSACTIONS PRIMARY KEY (transaction_id);
+
+-- Foreign Keys
+ALTER TABLE FACT_TRANSACTIONS
+    ADD CONSTRAINT FK_FACT_TX_TIME
+    FOREIGN KEY (time_id) REFERENCES DIM_TIME (time_id);
+
+ALTER TABLE FACT_TRANSACTIONS
+    ADD CONSTRAINT FK_FACT_TX_RISK
+    FOREIGN KEY (risk_profile_id) REFERENCES DIM_RISK_PROFILE (risk_profile_id);
+
+ALTER TABLE FACT_TRANSACTIONS
+    ADD CONSTRAINT FK_FACT_TX_BATCH
+    FOREIGN KEY (batch_id) REFERENCES DIM_INGESTION_BATCH (batch_id);
+
+-- Domain / Check Constraints on DIM_TIME
+ALTER TABLE DIM_TIME
+    ADD CONSTRAINT CHK_DIM_TIME_HOUR CHECK (tx_hour BETWEEN 0 AND 23);
+
+ALTER TABLE DIM_TIME
+    ADD CONSTRAINT CHK_DIM_TIME_MINUTE CHECK (tx_minute BETWEEN 0 AND 59);
+
+ALTER TABLE DIM_TIME
+    ADD CONSTRAINT CHK_DIM_TIME_MIDNIGHT CHECK (is_midnight IN (0, 1));
+
+ALTER TABLE DIM_TIME
+    ADD CONSTRAINT CHK_DIM_TIME_BOUNDARY CHECK (is_midnight_boundary IN (0, 1));
+
+-- Domain / Check Constraints on DIM_RISK_PROFILE
+ALTER TABLE DIM_RISK_PROFILE
+    ADD CONSTRAINT CHK_DIM_RISK_LEVEL
+    CHECK (risk_level IN ('Low', 'Medium', 'High', 'Critical'));
+
+-- Domain / Check Constraints on DIM_INGESTION_BATCH
+ALTER TABLE DIM_INGESTION_BATCH
+    ADD CONSTRAINT CHK_BATCH_QUALITY_STATUS
+    CHECK (quality_status IN ('PASS', 'WARNING', 'FAIL'));
+
+-- Domain / Check Constraints on FACT_TRANSACTIONS
+ALTER TABLE FACT_TRANSACTIONS
+    ADD CONSTRAINT CHK_FACT_AMOUNT_NONNEG CHECK (amount >= 0);
+
+ALTER TABLE FACT_TRANSACTIONS
+    ADD CONSTRAINT CHK_FACT_FRAUD_LABEL CHECK (fraud_label IN (0, 1));
+
+ALTER TABLE FACT_TRANSACTIONS
+    ADD CONSTRAINT CHK_FACT_FRAUD_FLAG CHECK (fraud_flag IN (0, 1));
+
+ALTER TABLE FACT_TRANSACTIONS
+    ADD CONSTRAINT CHK_FACT_RISK_SCORE CHECK (risk_score BETWEEN 0 AND 150);
+
+ALTER TABLE FACT_TRANSACTIONS
+    ADD CONSTRAINT CHK_FACT_RISK_LEVEL
+    CHECK (risk_level IN ('Low', 'Medium', 'High', 'Critical'));
+
+ALTER TABLE FACT_TRANSACTIONS
+    ADD CONSTRAINT CHK_FACT_RULES_BOOL CHECK (
+        rule_high_amount IN (0, 1) AND
+        rule_velocity IN (0, 1) AND
+        rule_midnight IN (0, 1) AND
+        rule_duplicate IN (0, 1) AND
+        rule_outlier IN (0, 1) AND
+        is_duplicate_suspect IN (0, 1)
+    );
+
+-- Analytical Indexes for Fast Dashboard Filtering & Window Functions
+CREATE INDEX IDX_FACT_TX_BATCH      ON FACT_TRANSACTIONS (batch_id);
+CREATE INDEX IDX_FACT_TX_TIME_ID    ON FACT_TRANSACTIONS (time_id);
+CREATE INDEX IDX_FACT_TX_LABEL_FLAG ON FACT_TRANSACTIONS (fraud_label, fraud_flag);
+CREATE INDEX IDX_FACT_TX_RISK_SCORE ON FACT_TRANSACTIONS (risk_score DESC);
+CREATE INDEX IDX_FACT_TX_AMOUNT     ON FACT_TRANSACTIONS (amount);
+CREATE INDEX IDX_FACT_TX_VEL_GROUP  ON FACT_TRANSACTIONS (velocity_group_key, tx_time_seconds);
+CREATE INDEX IDX_DIM_TIME_HOUR      ON DIM_TIME (tx_hour, time_bucket);

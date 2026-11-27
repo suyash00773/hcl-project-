@@ -1,0 +1,53 @@
+{
+  "dataset_name": "ULB Credit Card Fraud Detection",
+  "time_column": "Time",
+  "amount_column": "Amount",
+  "label_column": "Class",
+  "pca_feature_prefix": "V",
+  "pca_feature_count": 28,
+  "time_unit": "seconds_since_first_transaction",
+  "reference_start_datetime": "2023-09-01T00:00:00",
+  "cleaning": {
+    "drop_exact_duplicates": true,
+    "allow_zero_amount": true,
+    "drop_negative_amount": true,
+    "impute_numeric_missing": "median",
+    "valid_labels": [0, 1]
+  },
+  "rules": {
+    "high_value": {
+      "method": "percentile_and_iqr",
+      "percentile": 95,
+      "iqr_multiplier": 3.0,
+      "weight": 20
+    },
+    "velocity": {
+      "window_seconds": 300,
+      "min_tx_in_window": 4,
+      "grouping_strategy": "amount_and_pca_6bit_cohort",
+      "weight": 25
+    },
+    "midnight": {
+      "start_hour": 0,
+      "end_hour": 5,
+      "weight": 15
+    },
+    "duplicate": {
+      "time_window_seconds": 120,
+      "weight": 20
+    },
+    "outlier": {
+      "method": "iqr_pca_l2",
+      "iqr_multiplier": 1.5,
+      "pca_z_threshold": 4.2,
+      "min_anomalous_components": 4,
+      "weight": 40
+    }
+  },
+  "risk_thresholds": {
+    "medium": 25,
+    "high": 45,
+    "critical": 75
+  },
+  "flag_threshold_score": 40
+}
